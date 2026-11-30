@@ -1,6 +1,6 @@
 // Offline support: always try the network first so updates show up straight away,
 // and fall back to the last saved copy when there's no signal.
-const CACHE = "promed-service-v2";
+const CACHE = "promed-service-v3";
 const FILES = [
   "./",
   "./manifest.webmanifest",
@@ -25,6 +25,8 @@ self.addEventListener("activate", e => {
 
 self.addEventListener("fetch", e => {
   if (e.request.method !== "GET") return;
+  // The shared complaint log always goes straight to the database, never a saved copy
+  if (new URL(e.request.url).hostname.endsWith(".supabase.co")) return;
   const cached = () => caches.match(e.request, { ignoreSearch: true })
     .then(r => r || (e.request.mode === "navigate" ? caches.match("./") : undefined))
     .then(r => r || Response.error());

@@ -383,7 +383,15 @@ footer.form{color:var(--muted);font-size:12px;text-align:center;padding-top:4px}
   </div>
 
   <div id="logView" hidden>
-    <div class="logNote">For now the complaint log is saved on this phone only. Other phones won't see these complaints until the shared log is set up.</div>
+    <div class="logNote" id="logSyncNote">Connecting to the shared log…</div>
+    <section class="sheet" id="logPin" hidden>
+      <h2>Enter the team PIN</h2>
+      <div class="grid">
+        <label class="f full">PIN<input type="password" id="logPinIn" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="4 digits"></label>
+        <div class="full"><button type="button" class="btn primary" id="logPinGo">Open the complaint log</button></div>
+        <div class="full err" id="logPinErr"></div>
+      </div>
+    </section>
     <section class="sheet" id="logList">
       <h2>Complaint log <button type="button" class="chip" id="logNew">+ New complaint</button></h2>
       <div class="logTools">
@@ -1111,7 +1119,7 @@ function setMode(m){
   document.getElementById("formSub").textContent=m==="service"?`Promed Ltd · ${QF_SR}`:m==="log"?"Promed Ltd · customer complaints":`Promed Ltd · ${T.name} · ${T.qf}`;
   saveArmed=false;srvArmed=false;setMsg("");
   if(m==="service"){srvDefaults();srvPrefill();srvFill();srvApplySig()}
-  if(m==="log")logShowList();
+  if(m==="log"){logShowList();syncNow()}
   status();try{localStorage.setItem(MODEKEY,m)}catch(e){}
 }
 document.querySelector(".modes").addEventListener("click",e=>{const b=e.target.closest("[data-mode]");if(!b||b.dataset.mode===mode)return;setMode(b.dataset.mode);window.scrollTo(0,0)});
@@ -1187,7 +1195,7 @@ const opts=(list,cur,blank)=>(blank?`<option value="">${blank}</option>`:"")+lis
 const problemOf=it=>{const k=it.knownId&&L.known.find(x=>x.id===it.knownId);return k?k.problem:(it.problem||"")};
 const sameSerial=(serial,exceptId)=>{const s=normSerial(serial);return s?L.items.filter(i=>i.id!==exceptId&&normSerial(i.serial)===s).sort((a,b)=>String(a.date).localeCompare(b.date)):[]};
 
-function logShowList(){document.getElementById("logEdit").hidden=true;document.getElementById("logList").hidden=false;document.getElementById("logKnown").hidden=false;logEditId=null;logRenderList();logRenderKnown()}
+function logShowList(){if(!logUnlocked()){logShowPin();return}document.getElementById("logPin").hidden=true;document.getElementById("logEdit").hidden=true;document.getElementById("logList").hidden=false;document.getElementById("logKnown").hidden=false;logEditId=null;logRenderList();logRenderKnown()}
 function logRenderList(){
   const q=document.getElementById("logSearch").value.trim().toLowerCase();
   const open=L.items.filter(i=>i.status!=="fixed").length, fixed=L.items.length-open;
@@ -1197,7 +1205,7 @@ function logRenderList(){
     .filter(i=>!q||[i.customer,i.serial,i.laser,problemOf(i),i.details,i.fix].join(" ").toLowerCase().includes(q))
     .sort((a,b)=>String(b.date).localeCompare(a.date)||String(b.id).localeCompare(a.id));
   document.getElementById("logItems").innerHTML=list.length?list.map(i=>{
-    const n=sameSerial(i.serial,null).filter(x=>String(x.date)<=String(i.date)).length;
+    const n=sameSerial(i.serial,null).filter(x=>String(x.date)<String(i.date)||(String(x.date)===String(i.date)&&String(x.id)<=String(i.id))).length;
     return `<button type="button" class="lit" data-lid="${esc(i.id)}"><span class="top"><b>${esc(problemOf(i)||"No problem entered")}</b><span class="tag ${i.status==="fixed"?"fixed":"open"}">${i.status==="fixed"?"Fixed":"Open"}</span></span>
       <small>${esc([i.laser,i.serial,i.customer].filter(Boolean).join(" · "))}</small>
       ${n>1?`<span class="rep">⚠ Complaint number ${n} on this laser</span>`:""}
@@ -1279,11 +1287,11 @@ function logSaveEdit(){
     details:lv("details").trim(),status,fix,parts:lv("parts").trim(),fixedBy:lv("fixedBy"),fixedDate:status==="fixed"?(lv("fixedDate")||today()):"",solved:!!lv("solved")});
   // Known problems learn from each fix, counted once per complaint
   if(status==="fixed"&&!it.counted){
-    if(k){k.used=(k.used||0)+1;if(it.solved)k.worked=(k.worked||0)+1;it.counted=true}
-    else if(lv("learn")){const nk={id:"k"+lid(),laser:it.laser==="Other"?"":it.laser,problem:it.problem,fix:it.fix,used:1,worked:1};L.known.push(nk);it.knownId=nk.id;it.problem="";it.counted=true}
+    if(k){k.used=(k.used||0)+1;if(it.solved)k.worked=(k.worked||0)+1;it.counted=true;syncPut("known",k)}
+    else if(lv("learn")){const nk={id:"k"+lid(),laser:it.laser==="Other"?"":it.laser,problem:it.problem,fix:it.fix,used:1,worked:1};L.known.push(nk);syncPut("known",nk);it.knownId=nk.id;it.problem="";it.counted=true}
   }
   if(!old)L.items.push(it);
-  logSave();logShowList();
+  logSave();syncPut("complaint",it);logShowList();
 }
 document.getElementById("logNew").onclick=()=>logOpen(null);
 document.getElementById("logSearch").addEventListener("input",logRenderList);
@@ -1296,11 +1304,11 @@ document.getElementById("logView").addEventListener("click",e=>{
   if(e.target.id==="logSaveBtn"){logSaveEdit();return}
   if(e.target.id==="logCancel"){logShowList();return}
   if(e.target.id==="logDel"){if(!logDelArmed){logDelArmed=true;e.target.textContent="Tap again to delete";setTimeout(()=>{logDelArmed=false;const b=document.getElementById("logDel");if(b)b.textContent="Delete"},5000);return}
-    L.items=L.items.filter(i=>i.id!==logEditId);logSave();logShowList();return}
+    syncDel(logEditId);L.items=L.items.filter(i=>i.id!==logEditId);logSave();logShowList();return}
   const kd=e.target.closest("[data-kdel]");if(kd){const id=kd.dataset.kdel;
     if(kDelArmed!==id){kDelArmed=id;logRenderKnown();setTimeout(()=>{if(kDelArmed===id){kDelArmed=null;logRenderKnown()}},5000);return}
     kDelArmed=null;const k=L.known.find(x=>x.id===id);
-    L.items.forEach(i=>{if(i.knownId===id){i.problem=k?k.problem:i.problem;i.knownId=""}});
+    L.items.forEach(i=>{if(i.knownId===id){i.problem=k?k.problem:i.problem;i.knownId="";syncPut("complaint",i)}});syncDel(id);
     L.known=L.known.filter(x=>x.id!==id);logSave();logRenderKnown();logRenderList()}
 });
 document.getElementById("logView").addEventListener("input",e=>{if(e.target.closest("#logEdit")){document.getElementById("logErr").textContent="";
@@ -1320,6 +1328,69 @@ document.getElementById("logExport").onclick=async()=>{
   catch(e){if(!(e&&e.name==="AbortError"))alertNote("Couldn't export the log.")}
 };
 function alertNote(t){const n=document.querySelector("#logView .logNote");const old=n.textContent;n.textContent=t;setTimeout(()=>{n.textContent=old},4000)}
+
+// ---------- Shared complaint log (Supabase) ----------
+// Every phone reads and writes the same table, so a complaint saved on one phone shows on the others.
+// Changes are queued on the phone first, so nothing is lost without signal; they're sent when it's back.
+// The 4-digit PIN only keeps the tab out of casual view: the publishable key below is public by design,
+// so the log itself is not protected (agreed for now; a proper password can replace the PIN later).
+const SB_URL="https://vwmjyhribtubsbfxfgpp.supabase.co/rest/v1/log_entries", SB_KEY="sb_publishable_oA8-FmqvfgAKWYGngI2z1w_NXLg69kT";
+const LOG_PIN="1234", QKEY="promed-complaints-queue", UNLOCKKEY="promed-log-unlocked", MIGKEY="promed-complaints-shared";
+let syncQ=[], syncBusy=false, lastSync=null, syncErr="";
+try{syncQ=JSON.parse(localStorage.getItem(QKEY)||"[]")||[]}catch(e){syncQ=[]}
+const saveQ=()=>{try{localStorage.setItem(QKEY,JSON.stringify(syncQ))}catch(e){}};
+function syncPut(kind,obj){syncQ.push({op:"put",id:obj.id,kind,data:JSON.parse(JSON.stringify(obj))});saveQ();syncNow()}
+function syncDel(id){syncQ.push({op:"del",id});saveQ();syncNow()}
+function logUnlocked(){try{return localStorage.getItem(UNLOCKKEY)==="1"}catch(e){return false}}
+function logShowPin(){["logList","logEdit","logKnown"].forEach(id=>document.getElementById(id).hidden=true);
+  document.getElementById("logPin").hidden=false;document.getElementById("logPinIn").value="";document.getElementById("logPinErr").textContent=""}
+function logTryPin(){const v=document.getElementById("logPinIn").value.trim();
+  if(v!==LOG_PIN){document.getElementById("logPinErr").textContent="That PIN isn't right. Try again.";return}
+  try{localStorage.setItem(UNLOCKKEY,"1")}catch(e){}logShowList();syncNow()}
+document.getElementById("logPinGo").onclick=logTryPin;
+document.getElementById("logPinIn").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();logTryPin()}});
+function syncNote(){
+  const n=document.getElementById("logSyncNote"), pending=syncQ.length;
+  const t=lastSync?lastSync.toLocaleTimeString("en-GB",{hour:"2-digit",minute:"2-digit"}):"";
+  n.style.background=syncErr?"var(--warn-soft)":"var(--pass-soft)";n.style.color=syncErr?"var(--warn)":"var(--pass)";
+  n.textContent=syncErr?`${syncErr}${pending?` ${pending} change${pending>1?"s are":" is"} saved on this phone and will be sent when it's back.`:""}`
+    :`Shared log: every phone sees the same complaints.${t?` Updated ${t}.`:""}${pending?` Sending ${pending} change${pending>1?"s":""}…`:""}`;
+}
+async function sbFetch(url,opt={}){
+  const r=await fetch(url,{...opt,headers:{apikey:SB_KEY,...(opt.headers||{})}});
+  if(!r.ok)throw new Error("HTTP "+r.status);
+  return r;
+}
+// Send queued changes in order, then fetch the whole log
+async function syncNow(){
+  if(syncBusy)return;syncBusy=true;
+  try{
+    // first time on this phone: share any complaints already saved here
+    let shared="1";try{shared=localStorage.getItem(MIGKEY)}catch(e){}
+    if(shared!=="1"){L.items.forEach(i=>syncQ.push({op:"put",id:i.id,kind:"complaint",data:i}));L.known.forEach(k=>syncQ.push({op:"put",id:k.id,kind:"known",data:k}));saveQ();try{localStorage.setItem(MIGKEY,"1")}catch(e){}}
+    while(syncQ.length){
+      const q=syncQ[0];
+      if(q.op==="put")await sbFetch(SB_URL,{method:"POST",headers:{"Content-Type":"application/json",Prefer:"resolution=merge-duplicates,return=minimal"},
+        body:JSON.stringify([{id:q.id,kind:q.kind,data:q.data,updated_at:new Date().toISOString()}])});
+      else await sbFetch(SB_URL+"?id=eq."+encodeURIComponent(q.id),{method:"DELETE",headers:{Prefer:"return=minimal"}});
+      syncQ.shift();saveQ();
+    }
+    const rows=await (await sbFetch(SB_URL+"?select=id,kind,data")).json();
+    // changes made while this was downloading are still waiting in the queue: keep them on top
+    const all=new Map(rows.map(r=>[r.id,{kind:r.kind,data:{...r.data,id:r.id}}]));
+    syncQ.forEach(q=>{if(q.op==="put")all.set(q.id,{kind:q.kind,data:q.data});else all.delete(q.id)});
+    const list=[...all.values()];
+    L={items:list.filter(r=>r.kind==="complaint").map(r=>r.data),known:list.filter(r=>r.kind==="known").map(r=>r.data)};
+    logSave();lastSync=new Date();syncErr="";
+    if(mode==="log"&&logUnlocked()&&document.getElementById("logEdit").hidden){logRenderList();logRenderKnown()}
+  }catch(e){syncErr=navigator.onLine===false?"No signal: showing the complaints last downloaded to this phone.":"Couldn't reach the shared log. Showing the complaints last downloaded to this phone."}
+  finally{syncBusy=false;syncNote()}
+}
+// Keep the log fresh while it's on screen
+setInterval(()=>{if(mode==="log"&&!document.hidden&&logUnlocked())syncNow()},10000);
+document.addEventListener("visibilitychange",()=>{if(!document.hidden&&mode==="log")syncNow()});
+window.addEventListener("online",()=>syncNow());
+syncNote();
 
 load();render();fill();renderSig("eng");renderSig("cust");
 try{const sm=localStorage.getItem(MODEKEY);if(sm==="service"||sm==="log")setMode(sm)}catch(e){}
