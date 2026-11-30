@@ -76,6 +76,37 @@ body.mode-service .wrap>:not(header.top):not(#srvForm):not(footer.form){display:
 .row.missing-f,label.f.missing-f{box-shadow:inset 4px 0 0 var(--warn);background:var(--warn-soft)}
 label.f.missing-f{padding:6px 6px 6px 10px;border-radius:8px}
 .srvNew{display:flex;justify-content:center}
+body.mode-log .wrap{display:flex;padding-bottom:40px}
+body.mode-log .wrap>:not(header.top):not(#logView):not(footer.form){display:none!important}
+body.mode-log .bar{display:none}
+#logView{display:flex;flex-direction:column;gap:14px}
+.logNote{font-size:13px;color:var(--warn);background:var(--warn-soft);border-radius:8px;padding:10px 12px}
+.logTools{display:flex;flex-direction:column;gap:10px;padding:14px}
+.logFilters{display:flex;gap:6px;flex-wrap:wrap}
+.logFilters button[aria-pressed=true]{border-color:var(--brand);box-shadow:inset 0 0 0 1px var(--brand)}
+.lit{display:flex;flex-direction:column;gap:3px;padding:12px 14px;border-top:1px solid var(--line);cursor:pointer;background:none;border-left:0;border-right:0;border-bottom:0;width:100%;text-align:left;font:inherit;color:inherit}
+.lit:hover{background:var(--bg)}
+.lit .top{display:flex;justify-content:space-between;gap:8px;align-items:center}
+.lit b{font-size:15px}
+.lit small{color:var(--muted);font-size:12px}
+.tag{font-size:11px;font-weight:700;border-radius:999px;padding:2px 9px;white-space:nowrap}
+.tag.open{background:var(--warn-soft);color:var(--warn)} .tag.fixed{background:var(--pass-soft);color:var(--pass)}
+.rep{font-size:12px;font-weight:600;color:var(--warn)}
+.logEmpty{padding:18px 14px;color:var(--muted);font-size:14px;border-top:1px solid var(--line)}
+.hist{background:var(--warn-soft);color:var(--warn);border-radius:8px;padding:10px 12px;font-size:13px}
+.hist b{display:block;margin-bottom:3px}
+.kfix{border:1px solid var(--pass);border-radius:8px;padding:10px 12px;font-size:13px}
+.kfix b{display:block;color:var(--pass);margin-bottom:3px}
+.chk{display:flex;gap:10px;align-items:center;font-size:14px;color:var(--ink)}
+.chk input{width:20px;height:20px;accent-color:var(--brand)}
+.logBtns{display:flex;gap:10px;flex-wrap:wrap;padding:0 14px 14px}
+.kp{padding:10px 14px;border-top:1px solid var(--line);display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;align-items:start}
+.kp small{color:var(--muted);font-size:12px;grid-column:1}
+.err{color:var(--fail);font-size:13px}
+.err:empty{display:none}
+#logStatus button[data-st=open][aria-pressed=true]{background:var(--warn);color:#fff}
+#logStatus button[data-st=fixed][aria-pressed=true]{background:var(--pass);color:#fff}
+#logList h2,#logEdit h2{align-items:center}
 header.top img{width:36px;height:36px;border-radius:6px}
 header.top h1{font-size:20px;margin:0;text-wrap:balance;line-height:1.2}
 header.top p{margin:2px 0 0;color:var(--muted);font-size:13px}
@@ -210,6 +241,7 @@ footer.form{color:var(--muted);font-size:12px;text-align:center;padding-top:4px}
     <div class="modes" role="tablist" aria-label="Report type">
       <button type="button" role="tab" data-mode="test" aria-selected="true">Test report</button>
       <button type="button" role="tab" data-mode="service" aria-selected="false">Service report</button>
+      <button type="button" role="tab" data-mode="log" aria-selected="false">Complaints</button>
     </div>
   </header>
 
@@ -348,6 +380,21 @@ footer.form{color:var(--muted);font-size:12px;text-align:center;padding-top:4px}
     </section>
     <div class="srvNew"><button type="button" class="btn danger" id="srvNew">Start a new service report</button></div>
     <div class="msg" id="srvNewMsg" style="text-align:center"></div>
+  </div>
+
+  <div id="logView" hidden>
+    <div class="logNote">For now the complaint log is saved on this phone only. Other phones won't see these complaints until the shared log is set up.</div>
+    <section class="sheet" id="logList">
+      <h2>Complaint log <button type="button" class="chip" id="logNew">+ New complaint</button></h2>
+      <div class="logTools">
+        <div class="logFilters" id="logFilters"></div>
+        <input type="text" id="logSearch" placeholder="Search customer, serial, laser or problem" autocomplete="off">
+      </div>
+      <div id="logItems"></div>
+      <div class="logBtns" style="padding-top:12px"><button type="button" class="chip" id="logExport">Export to Excel (CSV)</button></div>
+    </section>
+    <section class="sheet" id="logEdit" hidden></section>
+    <section class="sheet" id="logKnown"></section>
   </div>
 
   <footer class="form">Promed Ltd, Unit 15, West Newlands Industrial Estate, Somersham, PE28 3EB · Tel 01487 842842</footer>
@@ -631,6 +678,7 @@ function missing(){
 }
 function status(){
   if(mode==="service"){srvStatus();return}
+  if(mode==="log")return;
   const m=missing(); const set=new Set(m.map(x=>x[0]));
   document.querySelectorAll("[data-row]").forEach(r=>{const k=r.dataset.row;r.classList.toggle("missing",showMissing&&set.has(k));
     const note=!!(S[k+".n"]||"").trim();r.classList.toggle("noted",!S[k+".r"]&&note);r.classList.toggle("has-notes",note)});
@@ -1057,11 +1105,13 @@ document.getElementById("srvNew").onclick=()=>{const b=document.getElementById("
 
 function setMode(m){
   mode=m;document.body.classList.toggle("mode-service",m==="service");srvForm.hidden=m!=="service";
+  document.body.classList.toggle("mode-log",m==="log");document.getElementById("logView").hidden=m!=="log";
   document.querySelectorAll(".modes button").forEach(b=>b.setAttribute("aria-selected",String(b.dataset.mode===m)));
-  document.querySelector("header.top h1").textContent=m==="service"?"Service Report":"Service & Test Report";
-  document.getElementById("formSub").textContent=m==="service"?`Promed Ltd · ${QF_SR}`:`Promed Ltd · ${T.name} · ${T.qf}`;
+  document.querySelector("header.top h1").textContent=m==="service"?"Service Report":m==="log"?"Complaint Log":"Service & Test Report";
+  document.getElementById("formSub").textContent=m==="service"?`Promed Ltd · ${QF_SR}`:m==="log"?"Promed Ltd · customer complaints":`Promed Ltd · ${T.name} · ${T.qf}`;
   saveArmed=false;srvArmed=false;setMsg("");
   if(m==="service"){srvDefaults();srvPrefill();srvFill();srvApplySig()}
+  if(m==="log")logShowList();
   status();try{localStorage.setItem(MODEKEY,m)}catch(e){}
 }
 document.querySelector(".modes").addEventListener("click",e=>{const b=e.target.closest("[data-mode]");if(!b||b.dataset.mode===mode)return;setMode(b.dataset.mode);window.scrollTo(0,0)});
@@ -1121,8 +1171,158 @@ async function saveService(){
 }
 try{R=JSON.parse(localStorage.getItem(RKEY)||"{}")||{}}catch(e){R={}}
 
+// ---------- Complaint log ----------
+// For now saved on this phone only (localStorage). The shared online log with staff sign-in comes later.
+// L.items = complaints, L.known = known problems with the fix that worked.
+const LKEY="promed-complaints-v1";
+let L={items:[],known:[]}, logFilter="all", logEditId=null, logDelArmed=false, kDelArmed=null;
+try{const r=JSON.parse(localStorage.getItem(LKEY)||"null");if(r&&Array.isArray(r.items))L={items:r.items,known:Array.isArray(r.known)?r.known:[]}}catch(e){}
+function logSave(){try{localStorage.setItem(LKEY,JSON.stringify(L))}catch(e){}}
+const ENGINEERS=[...document.querySelectorAll("#s_engname option")].map(o=>o.value).filter(Boolean);
+const LASERS=[...new Set(Object.values(TPL).map(t=>t.name))].sort();
+const normSerial=s=>String(s||"").replace(/\s+/g,"").toUpperCase();
+const ukDate=v=>{if(!v)return "";const [y,m,d]=v.split("-");return new Date(+y,m-1,+d).toLocaleDateString("en-GB",{day:"numeric",month:"short",year:"numeric"})};
+const lid=()=>"c"+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const opts=(list,cur,blank)=>(blank?`<option value="">${blank}</option>`:"")+list.map(v=>`<option${v===cur?" selected":""}>${esc(v)}</option>`).join("");
+const problemOf=it=>{const k=it.knownId&&L.known.find(x=>x.id===it.knownId);return k?k.problem:(it.problem||"")};
+const sameSerial=(serial,exceptId)=>{const s=normSerial(serial);return s?L.items.filter(i=>i.id!==exceptId&&normSerial(i.serial)===s).sort((a,b)=>String(a.date).localeCompare(b.date)):[]};
+
+function logShowList(){document.getElementById("logEdit").hidden=true;document.getElementById("logList").hidden=false;document.getElementById("logKnown").hidden=false;logEditId=null;logRenderList();logRenderKnown()}
+function logRenderList(){
+  const q=document.getElementById("logSearch").value.trim().toLowerCase();
+  const open=L.items.filter(i=>i.status!=="fixed").length, fixed=L.items.length-open;
+  document.getElementById("logFilters").innerHTML=[["all","All",L.items.length],["open","Open",open],["fixed","Fixed",fixed]]
+    .map(([k,t,n])=>`<button type="button" class="chip" data-lf="${k}" aria-pressed="${logFilter===k}">${t} ${n}</button>`).join("");
+  const list=L.items.filter(i=>logFilter==="all"||(logFilter==="fixed")===(i.status==="fixed"))
+    .filter(i=>!q||[i.customer,i.serial,i.laser,problemOf(i),i.details,i.fix].join(" ").toLowerCase().includes(q))
+    .sort((a,b)=>String(b.date).localeCompare(a.date)||String(b.id).localeCompare(a.id));
+  document.getElementById("logItems").innerHTML=list.length?list.map(i=>{
+    const n=sameSerial(i.serial,null).filter(x=>String(x.date)<=String(i.date)).length;
+    return `<button type="button" class="lit" data-lid="${esc(i.id)}"><span class="top"><b>${esc(problemOf(i)||"No problem entered")}</b><span class="tag ${i.status==="fixed"?"fixed":"open"}">${i.status==="fixed"?"Fixed":"Open"}</span></span>
+      <small>${esc([i.laser,i.serial,i.customer].filter(Boolean).join(" · "))}</small>
+      ${n>1?`<span class="rep">⚠ Complaint number ${n} on this laser</span>`:""}
+      ${i.status==="fixed"&&i.fix?`<small>Fix: ${esc(i.fix)}</small>`:""}
+      <small>${esc(ukDate(i.date))}${i.by?" · logged by "+esc(i.by):""}${i.status==="fixed"&&i.fixedBy?" · fixed by "+esc(i.fixedBy):""}</small></button>`}).join("")
+    :`<div class="logEmpty">${L.items.length?"No complaints match.":"No complaints logged yet. Tap “+ New complaint” to add the first one."}</div>`;
+}
+function logRenderKnown(){
+  const el=document.getElementById("logKnown");
+  el.innerHTML=`<h2>Known problems <small>${L.known.length} saved</small></h2>`+(L.known.length?[...L.known].sort((a,b)=>String(a.laser).localeCompare(b.laser)||a.problem.localeCompare(b.problem)).map(k=>`<div class="kp">
+      <b>${esc(k.problem)}</b><button type="button" class="chip danger" data-kdel="${esc(k.id)}">${kDelArmed===k.id?"Tap again to remove":"Remove"}</button>
+      <small>${esc(k.laser||"Any laser")} · worked ${k.worked||0} of ${k.used||0} times</small><small>Fix: ${esc(k.fix)}</small></div>`).join("")
+    :`<div class="logEmpty">When a complaint is fixed, you can save it as a known problem. It then appears in the problem list with its fix.</div>`);
+}
+function logOpen(id){
+  const it=id?L.items.find(i=>i.id===id):null;
+  logEditId=id||null;logDelArmed=false;
+  const d=it||{date:today(),laser:"",serial:"",customer:"",problem:"",knownId:"",details:"",by:S["s.engName"]||R.name||"",status:"open",fix:"",parts:"",fixedBy:"",fixedDate:"",solved:true};
+  const el=document.getElementById("logEdit");
+  el.innerHTML=`<h2>${it?"Complaint":"New complaint"}</h2>
+    <div class="grid">
+      <label class="f">Date reported<input type="date" data-lf2="date" value="${esc(d.date||"")}"></label>
+      <label class="f">Logged by<select data-lf2="by">${opts(ENGINEERS,d.by,"— Choose —")}</select></label>
+      <label class="f">Laser<select data-lf2="laser">${opts([...LASERS,"Other"],d.laser,"— Choose laser —")}</select></label>
+      <label class="f">Serial number<input type="text" data-lf2="serial" value="${esc(d.serial||"")}" autocapitalize="characters"></label>
+      <div class="full" id="logHist"></div>
+      <label class="f full">Customer<input type="text" data-lf2="customer" value="${esc(d.customer||"")}"></label>
+      <label class="f full">Problem<select data-lf2="knownId" id="logProb"></select></label>
+      <label class="f full" id="logProbTxtRow">Describe the problem<input type="text" data-lf2="problem" value="${esc(d.problem||"")}" placeholder="Footswitch not responding"></label>
+      <div class="full" id="logKfix"></div>
+      <label class="f full">What the customer reported<textarea data-lf2="details" rows="3">${esc(d.details||"")}</textarea></label>
+    </div>
+    <h2 style="border-top:1px solid var(--line)">Fix</h2>
+    <div class="grid">
+      <div class="full"><div class="seg" role="group" id="logStatus">${[["open","Open"],["fixed","Fixed"]].map(([v,t])=>`<button type="button" data-st="${v}" aria-pressed="${d.status===v}" style="min-width:90px">${t}</button>`).join("")}</div></div>
+      <label class="f full">What fixed it<textarea data-lf2="fix" rows="3">${esc(d.fix||"")}</textarea></label>
+      <label class="f">Parts used<input type="text" data-lf2="parts" value="${esc(d.parts||"")}"></label>
+      <label class="f">Fixed by<select data-lf2="fixedBy">${opts(ENGINEERS,d.fixedBy,"— Choose —")}</select></label>
+      <label class="f">Date fixed<input type="date" data-lf2="fixedDate" value="${esc(d.fixedDate||"")}"></label>
+      <label class="chk full" id="logSolvedRow"><input type="checkbox" data-lf2="solved"${d.solved!==false?" checked":""}> The known fix solved it</label>
+      <label class="chk full" id="logLearnRow"><input type="checkbox" data-lf2="learn" checked> Save as a known problem, so its fix is suggested next time</label>
+    </div>
+    <div class="logBtns"><button type="button" class="btn primary" id="logSaveBtn">Save complaint</button><button type="button" class="btn" id="logCancel">Cancel</button>
+      ${it?`<button type="button" class="btn danger" id="logDel">Delete</button>`:""}</div>
+    <div class="logBtns err" id="logErr"></div>`;
+  el.dataset.status=d.status;
+  document.getElementById("logList").hidden=true;document.getElementById("logKnown").hidden=true;el.hidden=false;
+  logRefreshEdit();window.scrollTo(0,0);
+}
+const lv=k=>{const e=document.querySelector(`#logEdit [data-lf2="${k}"]`);return e?(e.type==="checkbox"?e.checked:e.value):""};
+// Updates the parts of the form that depend on what's been picked: problem list, history for the serial, suggested fix
+function logRefreshEdit(){
+  const el=document.getElementById("logEdit"), laser=lv("laser"), sel=document.getElementById("logProb");
+  const cur=sel.value||(logEditId&&(L.items.find(i=>i.id===logEditId)||{}).knownId)||"";
+  const ks=L.known.filter(k=>!k.laser||k.laser===laser);
+  sel.innerHTML=`<option value="">Something else (type it in)</option>`+ks.map(k=>`<option value="${esc(k.id)}"${k.id===cur?" selected":""}>${esc(k.problem)}</option>`).join("");
+  if(!ks.some(k=>k.id===cur))sel.value="";
+  const k=L.known.find(x=>x.id===sel.value);
+  document.getElementById("logProbTxtRow").hidden=!!k;
+  document.getElementById("logKfix").innerHTML=k?`<div class="kfix"><b>Known fix${k.used?` (worked ${k.worked||0} of ${k.used} times)`:""}</b>${esc(k.fix)}</div>`:"";
+  const h=sameSerial(lv("serial"),logEditId);
+  document.getElementById("logHist").innerHTML=h.length?`<div class="hist"><b>⚠ ${h.length} other complaint${h.length>1?"s":""} on this serial</b>${h.map(i=>`<div>${esc(ukDate(i.date))} · ${esc(problemOf(i))}${i.status==="fixed"&&i.fix?" — fixed: "+esc(i.fix):" — still open"}</div>`).join("")}</div>`:"";
+  const fixed=el.dataset.status==="fixed";
+  document.querySelectorAll("#logStatus button").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.st===el.dataset.status)));
+  document.getElementById("logSolvedRow").hidden=!(fixed&&k);
+  document.getElementById("logLearnRow").hidden=!(fixed&&!k);
+}
+function logSaveEdit(){
+  const err=document.getElementById("logErr"), el=document.getElementById("logEdit"), status=el.dataset.status;
+  const knownId=document.getElementById("logProb").value, k=L.known.find(x=>x.id===knownId);
+  const problem=k?"":lv("problem").trim(), fix=lv("fix").trim();
+  if(!lv("laser")){err.textContent="Choose the laser first.";return}
+  if(!lv("serial").trim()){err.textContent="Enter the serial number.";return}
+  if(!k&&!problem){err.textContent="Pick a problem from the list or describe it.";return}
+  if(status==="fixed"&&!fix){err.textContent="Write what fixed it before marking it as fixed.";return}
+  const old=logEditId?L.items.find(i=>i.id===logEditId):null;
+  const it=old||{id:lid()};
+  Object.assign(it,{date:lv("date")||today(),by:lv("by"),laser:lv("laser"),serial:lv("serial").trim().toUpperCase(),customer:lv("customer").trim(),knownId:k?k.id:"",problem,
+    details:lv("details").trim(),status,fix,parts:lv("parts").trim(),fixedBy:lv("fixedBy"),fixedDate:status==="fixed"?(lv("fixedDate")||today()):"",solved:!!lv("solved")});
+  // Known problems learn from each fix, counted once per complaint
+  if(status==="fixed"&&!it.counted){
+    if(k){k.used=(k.used||0)+1;if(it.solved)k.worked=(k.worked||0)+1;it.counted=true}
+    else if(lv("learn")){const nk={id:"k"+lid(),laser:it.laser==="Other"?"":it.laser,problem:it.problem,fix:it.fix,used:1,worked:1};L.known.push(nk);it.knownId=nk.id;it.problem="";it.counted=true}
+  }
+  if(!old)L.items.push(it);
+  logSave();logShowList();
+}
+document.getElementById("logNew").onclick=()=>logOpen(null);
+document.getElementById("logSearch").addEventListener("input",logRenderList);
+document.getElementById("logView").addEventListener("click",e=>{
+  const f=e.target.closest("[data-lf]");if(f){logFilter=f.dataset.lf;logRenderList();return}
+  const it=e.target.closest("[data-lid]");if(it){logOpen(it.dataset.lid);return}
+  const st=e.target.closest("[data-st]");if(st){const el=document.getElementById("logEdit");el.dataset.status=st.dataset.st;
+    if(st.dataset.st==="fixed"){const fd=document.querySelector('#logEdit [data-lf2="fixedDate"]'),fb=document.querySelector('#logEdit [data-lf2="fixedBy"]');if(!fd.value)fd.value=today();if(!fb.value)fb.value=S["s.engName"]||R.name||""}
+    logRefreshEdit();return}
+  if(e.target.id==="logSaveBtn"){logSaveEdit();return}
+  if(e.target.id==="logCancel"){logShowList();return}
+  if(e.target.id==="logDel"){if(!logDelArmed){logDelArmed=true;e.target.textContent="Tap again to delete";setTimeout(()=>{logDelArmed=false;const b=document.getElementById("logDel");if(b)b.textContent="Delete"},5000);return}
+    L.items=L.items.filter(i=>i.id!==logEditId);logSave();logShowList();return}
+  const kd=e.target.closest("[data-kdel]");if(kd){const id=kd.dataset.kdel;
+    if(kDelArmed!==id){kDelArmed=id;logRenderKnown();setTimeout(()=>{if(kDelArmed===id){kDelArmed=null;logRenderKnown()}},5000);return}
+    kDelArmed=null;const k=L.known.find(x=>x.id===id);
+    L.items.forEach(i=>{if(i.knownId===id){i.problem=k?k.problem:i.problem;i.knownId=""}});
+    L.known=L.known.filter(x=>x.id!==id);logSave();logRenderKnown();logRenderList()}
+});
+document.getElementById("logView").addEventListener("input",e=>{if(e.target.closest("#logEdit")){document.getElementById("logErr").textContent="";
+  if(["laser","serial","knownId"].includes(e.target.dataset.lf2))logRefreshEdit()}});
+document.getElementById("logView").addEventListener("change",e=>{if(e.target.closest("#logEdit")&&["laser","knownId"].includes(e.target.dataset.lf2))logRefreshEdit()});
+// Export every complaint as a CSV file that opens in Excel
+document.getElementById("logExport").onclick=async()=>{
+  if(!L.items.length){alertNote("There are no complaints to export yet.");return}
+  const cols=[["Date reported","date"],["Laser","laser"],["Serial number","serial"],["Customer","customer"],["Problem",i=>problemOf(i)],["What the customer reported","details"],["Logged by","by"],
+    ["Status",i=>i.status==="fixed"?"Fixed":"Open"],["What fixed it","fix"],["Parts used","parts"],["Fixed by","fixedBy"],["Date fixed","fixedDate"]];
+  const cell=v=>{const s=String(v??"");return /[",\n\r]/.test(s)?`"${s.replace(/"/g,'""')}"`:s};
+  const rows=[cols.map(c=>c[0]),...[...L.items].sort((a,b)=>String(a.date).localeCompare(b.date)).map(i=>cols.map(([,f])=>typeof f==="function"?f(i):i[f]))];
+  const blob=new Blob(["﻿"+rows.map(r=>r.map(cell).join(",")).join("\r\n")],{type:"text/csv"}), name=`${today()} Complaint log.csv`;
+  try{const file=new File([blob],name,{type:"text/csv"});
+    if(matchMedia("(pointer:coarse)").matches&&navigator.canShare&&navigator.canShare({files:[file]}))await navigator.share({files:[file],title:name});
+    else{const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove()}}
+  catch(e){if(!(e&&e.name==="AbortError"))alertNote("Couldn't export the log.")}
+};
+function alertNote(t){const n=document.querySelector("#logView .logNote");const old=n.textContent;n.textContent=t;setTimeout(()=>{n.textContent=old},4000)}
+
 load();render();fill();renderSig("eng");renderSig("cust");
-try{if(localStorage.getItem(MODEKEY)==="service")setMode("service")}catch(e){}
+try{const sm=localStorage.getItem(MODEKEY);if(sm==="service"||sm==="log")setMode(sm)}catch(e){}
 // Keeps a copy on the phone so the form still opens with no signal
 if("serviceWorker" in navigator){
   const hadSW=!!navigator.serviceWorker.controller; let reloaded=false;
