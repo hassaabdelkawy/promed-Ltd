@@ -296,13 +296,8 @@ footer.form{color:var(--muted);font-size:12px;text-align:center;padding-top:4px}
   </section>
 
   <section class="sheet" id="sec-power">
-    <h2>Max power range</h2>
+    <h2>Max power range &amp; energy v time <small>Energy target = watts × 10 s, ±20%: Pass/Fail fills in</small></h2>
     <div id="powerRows"></div>
-  </section>
-
-  <section class="sheet" id="sec-energy">
-    <h2>Energy v time <small>Target = watts × 10 s, ±20%: Pass/Fail fills in</small></h2>
-    <div id="energy"></div>
   </section>
 
   <div id="outSections" style="display:contents"></div>
@@ -545,12 +540,11 @@ const nameHtml=(name,hint)=>esc(name)+(hint?`<small>${esc(hint)}</small>`:"");
 
 // Leonardo Mini's own sections (built once, shown only for that device type)
 document.getElementById("powerRows").innerHTML=
-  [[1,"Left","p.maxL"],[2,"Right","p.maxR"]].map(([n,lab,mk])=>`<div class="row below" data-row="p.a${n}"><div class="name">${lab}</div>${seg(`p.a${n}.r`)}
-    <div class="cells">${cell("Max (W)",mk)}${cell("Setting 1",`p.a${n}.1`)}${cell("Setting 2",`p.a${n}.2`)}${cell("Setting 3",`p.a${n}.3`)}</div>${noteBox(`p.a${n}.n`)}</div>`).join("");
-document.getElementById("energy").innerHTML=[["L","Left"],["R","Right"]].map(([s,lab])=>`
-  <div class="sub">${lab}</div>
-  ${[1,2,3].map(i=>`<div class="row below" data-row="g.${s}${i}"><div class="name">Test ${i}</div>${seg(`g.${s}${i}.r`)}
-    <div class="cells c3">${cell("Watts × 10 s",`g.${s}${i}.w`,"W")}${cell("Record (J)",`g.${s}${i}.rec`,"J")}
+  [[1,"L","Left","p.maxL"],[2,"R","Right","p.maxR"]].map(([n,s,lab,mk])=>`<div class="sub">${lab}</div>
+  <div class="row below" data-row="p.a${n}"><div class="name">Max power range <small>Pass/Fail covers settings 1–3 below</small></div>${seg(`p.a${n}.r`)}
+    <div class="cells">${cell("Max (W)",mk)}</div>${noteBox(`p.a${n}.n`)}</div>
+  ${[1,2,3].map(i=>`<div class="row below" data-row="g.${s}${i}"><div class="name">Setting ${i} <small>Max power + energy v time ${i} · Pass/Fail is for the energy test</small></div>${seg(`g.${s}${i}.r`)}
+    <div class="cells">${cell("Max power",`p.a${n}.${i}`)}${cell("Watts × 10 s",`g.${s}${i}.w`,"W")}${cell("Record (J)",`g.${s}${i}.rec`,"J")}
     <div class="tgtc"><span>Target</span><b id="tgt_${s}${i}">– J</b></div></div>${noteBox(`g.${s}${i}.n`)}</div>`).join("")}`).join("");
 document.getElementById("equip").innerHTML=EQUIP.map(([id,n,sn,m])=>`<label><input type="checkbox" id="q_${id}" data-k="q.${id}"><span><b>${esc(n)}</b><small>${esc(sn)} · ${esc(m)}</small></span></label>`).join("");
 
@@ -584,17 +578,17 @@ function render(){
       <div class="meas"><div class="val"><input type="text" inputmode="decimal" enterkeyhint="next" id="${r.k.replace(/\./g,'_')}" data-k="${r.k}.v" placeholder="Measured"><span>${o.unit}</span></div>
       <span class="limit">${esc(r.tgt)}</span></div>${noteBox(r.k+".n")}</div>`).join("")}
     </section>`).join("");
-  document.getElementById("sec-power").hidden=!T.mini; document.getElementById("sec-energy").hidden=!T.mini;
+  document.getElementById("sec-power").hidden=!T.mini;
   document.getElementById("formSub").textContent=`Promed Ltd · ${T.name} · ${T.qf}`;
 
   // rows per nav section, for progress counts
   SECROWS={};CHECKS.forEach(c=>SECROWS[c.id]=c.items.map(([cid])=>`c.${c.id}.${cid}`));
   SECROWS.elec=ELEC.map(([eid])=>"e."+eid);
   OUTS.forEach(o=>SECROWS["o-"+o.key]=o.rows.filter(r=>r.k).map(r=>r.k));
-  if(T.mini){SECROWS.power=["p.a1","p.a2"];SECROWS.energy=["L1","L2","L3","R1","R2","R3"].map(x=>"g."+x)}
+  if(T.mini)SECROWS.power=["p.a1","g.L1","g.L2","g.L3","p.a2","g.R1","g.R2","g.R3"];
 
   NAV=[["sec-device","Device","device"],...CHECKS.map(c=>["sec-"+c.id,c.nav,c.id]),["sec-elec","Electrical","elec"],
-    ...(T.mini?[["sec-power","Max power","power"],["sec-energy","Energy","energy"]]:[]),
+    ...(T.mini?[["sec-power","Power & energy","power"]]:[]),
     ...OUTS.map(o=>["sec-o-"+o.key,o.nav,"o-"+o.key]),["sec-equip","Equipment","equip"],["sec-sign","Sign-off","sign"]];
   document.getElementById("jump").innerHTML='<div class="navtitle">Sections</div>'+NAV.map(([sid,lab,key])=>`<button type="button" data-jump="${sid}" data-key="${key}"><span>${esc(lab)}</span><i></i></button>`).join("");
   if(io){io.disconnect();NAV.forEach(([sid])=>{const el=document.getElementById(sid);if(el)io.observe(el)})}
