@@ -1456,12 +1456,16 @@ if("serviceWorker" in navigator){
 </script>
 
 <script>
-// Christmas snow: decoration only, stops by itself after 26 December 2026. Safe to delete this whole script afterwards.
+// Christmas snow until 26 December 2026, then New Year fireworks 30 December to 2 January. Decoration only.
+// Stops by itself; safe to delete this whole script afterwards.
 (()=>{
-  const END=new Date(2026,11,27), over=()=>new Date()>=END;
+  const PREVIEW=true; // true = show the fireworks now instead of the snow; false = normal dates
+  const SNOW_END=new Date(2026,11,27), FW_START=new Date(2026,11,30), FW_END=new Date(2027,0,3);
+  const over=()=>new Date()>=FW_END;
+  const show=()=>{const d=new Date();return d<SNOW_END?(PREVIEW?"fireworks":"snow"):d>=FW_START&&d<FW_END?"fireworks":""};
   if(over()||matchMedia("(prefers-reduced-motion: reduce)").matches)return;
   const c=document.createElement("canvas"), x=c.getContext("2d"); if(!x)return;
-  c.id="snow"; c.setAttribute("aria-hidden","true");
+  c.id="festive"; c.dataset.show=show(); c.setAttribute("aria-hidden","true");
   // Taps pass straight through; sits below the full-screen signing sheet (z-index 50)
   c.style.cssText="position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:40";
   document.body.appendChild(c);
@@ -1475,16 +1479,47 @@ if("serviceWorker" in navigator){
   }
   function draw(t){
     if(over()){c.remove();removeEventListener("resize",size);return}
+    const what=c.dataset.show=show();
+    if(!what){x.clearRect(0,0,W,H);setTimeout(()=>requestAnimationFrame(draw),60000);return} // between the two shows
     requestAnimationFrame(draw);
     if(t-last<30)return; // about 30 frames a second, to go easy on the battery
     const s=Math.min((t-last)/1000,.1); last=t;
     x.clearRect(0,0,W,H);
+    if(what==="fireworks")fireworks(s);else snow();
+    function snow(){
     x.fillStyle="rgba(150,190,215,.6)"; // icy blue, so it shows on white cards as well as in dark mode
     flakes.forEach((f,i)=>{
       f.y+=f.v*s; f.p+=s; f.x+=Math.sin(f.p)*10*s;
       if(f.y>H+5)f=flakes[i]=flake(-5);
       x.beginPath();x.arc(f.x,f.y,f.r,0,6.3);x.fill();
     });
+    }
+  }
+  // Rockets climb, then burst into sparks that fall and fade. Small coloured lines only: no full-screen flashes.
+  const COLS=["#e0423a","#e8a317","#12977a","#2f7fd6","#a04fd0"];
+  let rockets=[],sparks=[],wait=0;
+  function fireworks(s){
+    if((wait-=s)<=0){
+      wait=.8+Math.random()*.9;
+      rockets.push({x:W*(.12+Math.random()*.76),y:H,top:H*(.14+Math.random()*.4),v:H*.75,col:COLS[Math.floor(Math.random()*COLS.length)]});
+    }
+    x.lineCap="round";
+    rockets=rockets.filter(r=>{
+      r.y-=r.v*s;
+      x.globalAlpha=.7;x.strokeStyle=r.col;x.lineWidth=2.5;x.beginPath();x.moveTo(r.x,r.y);x.lineTo(r.x,r.y+16);x.stroke();
+      if(r.y>r.top)return true;
+      for(let i=0;i<40;i++){const a=i/40*6.283,v=(i%2?70:125)*(.85+Math.random()*.3);
+        sparks.push({x:r.x,y:r.y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,life:1.5,col:r.col})}
+      return false;
+    });
+    sparks=sparks.filter(p=>{
+      p.life-=s;if(p.life<=0)return false;
+      const k=Math.exp(-1.3*s);p.vx*=k;p.vy=p.vy*k+45*s;p.x+=p.vx*s;p.y+=p.vy*s;
+      x.globalAlpha=Math.min(.85,p.life);x.strokeStyle=p.col;x.lineWidth=2.4;
+      x.beginPath();x.moveTo(p.x,p.y);x.lineTo(p.x-p.vx*.09,p.y-p.vy*.09);x.stroke();
+      return true;
+    });
+    x.globalAlpha=1;
   }
   addEventListener("resize",size);size();requestAnimationFrame(draw);
 })();
