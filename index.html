@@ -75,6 +75,7 @@ body.mode-service .wrap>:not(header.top):not(#srvForm):not(footer.form){display:
 .partsAdd{padding:10px 14px}
 .row.missing-f,label.f.missing-f{box-shadow:inset 4px 0 0 var(--warn);background:var(--warn-soft)}
 label.f.missing-f{padding:6px 6px 6px 10px;border-radius:8px}
+.cells label.missing-f input{border-color:var(--warn);background:var(--warn-soft)}
 .pad.missing-f{border-color:var(--warn);background:var(--warn-soft)}
 .equip.missing-f{box-shadow:inset 4px 0 0 var(--warn)}
 .newTop{min-height:42px;padding:0 14px;font-size:13px}
@@ -283,7 +284,7 @@ footer.form{color:var(--muted);font-size:12px;text-align:center;padding-top:4px}
     <h2>Customer &amp; device</h2>
     <div class="grid">
       <label class="f full">Customer<input type="text" id="h_customer" data-k="h.customer" autocomplete="organization"></label>
-      <label class="f full">Customer address<textarea id="h_address" data-k="h.address" rows="2"></textarea></label>
+      <label class="f full">Customer address<textarea id="h_address" data-k="h.address" rows="2" placeholder="Optional"></textarea></label>
       <label class="f">Model<input type="text" id="h_model" data-k="h.model"></label>
       <label class="f">Manufacturer<input type="text" id="h_manufacturer" data-k="h.manufacturer"></label>
       <label class="f">Type<input type="text" id="h_type" data-k="h.type"></label>
@@ -336,7 +337,7 @@ footer.form{color:var(--muted);font-size:12px;text-align:center;padding-top:4px}
       </div>
       <div class="sig">
         <h3>Customer</h3>
-        <label class="f">Customer name (print)<input type="text" id="s_custname" data-k="s.custName" placeholder="Type N/A if no customer is present"></label>
+        <label class="f">Customer name (print)<input type="text" id="s_custname" data-k="s.custName" placeholder="Optional"></label>
         <div style="height:10px"></div>
         <button type="button" class="pad" id="pad_cust" data-sign="cust"><img alt="Customer signature" hidden><span class="hint">✍ Tap to sign</span></button>
         <div class="sigbar"><span id="t_cust"></span><button type="button" class="chip" data-clear="cust">Clear</button></div>
@@ -698,9 +699,8 @@ function rowGap(k){
   if(!resultOf(k)&&(!need.length||p))need.push("result");
   return need.join(", ");
 }
-const HFIELDS=[["h.customer","Customer"],["h.address","Customer address"],["h.model","Model"],["h.manufacturer","Manufacturer"],["h.type","Type"],["h.serial","Serial number"],["h.software","Software version"],["h.date","Date"],["h.next","Next inspection date"]];
-const custSigned=()=>!!S["sig.cust"]||isNA(S["s.custName"]);
-// Everything still to fill in, in form order: [key, label]
+const HFIELDS=[["h.customer","Customer"],["h.model","Model"],["h.manufacturer","Manufacturer"],["h.type","Type"],["h.serial","Serial number"],["h.software","Software version"],["h.date","Date"],["h.next","Next inspection date"]];
+// Everything still to fill in, in form order: [key, label]. Customer address, name and signature are optional.
 function missing(){
   const out=HFIELDS.filter(([k])=>blank(k));
   Object.values(SECROWS).flat().forEach(k=>{const g=rowGap(k);if(!g)return;
@@ -710,11 +710,15 @@ function missing(){
   if(!EQUIP.some(([id])=>S["q."+id]))out.push(["equip","Test equipment used"]);
   if(blank("s.engName"))out.push(["s.engName","Engineer name"]);
   if(!S["sig.eng"])out.push(["sig.eng","Engineer signature"]);
-  if(blank("s.custName"))out.push(["s.custName","Customer name"]);
-  if(!custSigned())out.push(["sig.cust","Customer signature"]);
   return out;
 }
-const itemEl=k=>k.startsWith("sig.")?document.getElementById("pad_"+k.slice(4)):document.querySelector(`[data-row="${k}"]`)||document.getElementById(k)||(document.querySelector(`[data-k="${k}"]`)||document.body).closest("label");
+const boxOf=k=>document.querySelector(`[data-k="${k}"]`).closest("label");
+function itemEl(k){
+  // Go to the empty box itself where it sits outside the row that is missing it
+  if(k==="e.load"&&blank("e.load.v"))return boxOf(blank("e.amps")?"e.amps":"e.volts");
+  if(/^p\.a[12]$/.test(k)&&resultOf(k)&&!blank(k==="p.a1"?"p.maxL":"p.maxR")){const i=[1,2,3].find(i=>blank(k+"."+i));if(i)return boxOf(k+"."+i)}
+  return k.startsWith("sig.")?document.getElementById("pad_"+k.slice(4)):document.querySelector(`[data-row="${k}"]`)||document.getElementById(k)||(document.querySelector(`[data-k="${k}"]`)||document.body).closest("label")}
+function goTo(k){const el=itemEl(k);if(el)el.scrollIntoView({behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth",block:"center"})}
 // Highlights what is missing and lists it by the Save button; each name jumps to its place on the form
 function showGaps(root,m){
   root.querySelectorAll(".missing-f").forEach(e=>e.classList.remove("missing-f"));
@@ -730,8 +734,7 @@ function gapMsg(m){
 }
 document.getElementById("msg").addEventListener("click",e=>{
   if(e.target.closest("[data-gapsall]")){gapsAll=true;status();return}
-  const b=e.target.closest("[data-goto]");if(!b)return;const el=itemEl(b.dataset.goto);if(!el)return;
-  el.scrollIntoView({behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth",block:"center"})});
+  const b=e.target.closest("[data-goto]");if(b)goTo(b.dataset.goto)});
 function status(){
   if(mode==="service"){srvStatus();return}
   if(mode==="log")return;
@@ -739,13 +742,13 @@ function status(){
   document.querySelectorAll("[data-row]").forEach(r=>{const k=r.dataset.row;r.classList.toggle("missing",showMissing&&set.has(k));
     const note=!!(S[k+".n"]||"").trim();r.classList.toggle("noted",!S[k+".r"]&&note);r.classList.toggle("has-notes",note)});
   const allRows=Object.values(SECROWS).flat(), fails=allRows.filter(k=>S[k+".r"]==="fail").length;
-  const sigs=(S["sig.eng"]?1:0)+(custSigned()?1:0);
+  const sigs=(S["sig.eng"]?1:0)+(S["sig.cust"]?1:0);
   // per-section counts for the nav
   const st={};
   Object.keys(SECROWS).forEach(s=>{const rows=SECROWS[s];st[s]=[rows.filter(k=>!rowGap(k)).length,rows.length,rows.some(k=>S[k+".r"]==="fail")]});
   st.device=[HFIELDS.filter(([k])=>!blank(k)).length,HFIELDS.length,false];
   const used=EQUIP.filter(([id])=>S["q."+id]).length; st.equip=[used?1:0,1,false];
-  st.sign=[sigs+(blank("s.engName")?0:1)+(blank("s.custName")?0:1),4,false];
+  st.sign=[(S["sig.eng"]?1:0)+(blank("s.engName")?0:1),2,false];
   document.querySelectorAll("nav.jump button").forEach(b=>{const v=st[b.dataset.key];if(!v)return;const [d,t,f]=v;
     b.querySelector("i").textContent=b.dataset.key==="equip"?(used?used+" used":"–"):(d===t?"✓":d+"/"+t);
     b.classList.toggle("done",d===t&&!f);b.classList.toggle("bad",f)});
@@ -991,7 +994,8 @@ async function deliverPDF(pdf,name,okMsg){
 document.getElementById("saveBtn").onclick=async()=>{
   if(mode==="service"){saveService();return}
   // Nothing is saved until the whole form is filled in
-  if(missing().length){showMissing=true;gapsAll=false;status();return}
+  const m=missing();
+  if(m.length){showMissing=true;gapsAll=false;status();goTo(m[0][0]);return}
   showMissing=false;status();
   if(!window.jspdf){setMsg('<span class="e">The PDF tool didn\'t load. Check your signal and reopen the page.</span>');return}
   setMsg("Creating PDF…");
@@ -1216,7 +1220,8 @@ function srvFname(){
   return [R.date||today(),abbr,clean(R.serial).slice(0,40),"SR"].filter(Boolean).join(" ")+".pdf";
 }
 async function saveService(){
-  if(srvMissing().length){srvShowMissing=true;gapsAll=false;srvStatus();return}
+  const m=srvMissing();
+  if(m.length){srvShowMissing=true;gapsAll=false;srvStatus();goTo(m[0][0]);return}
   srvShowMissing=false;srvStatus();
   if(!window.jspdf){setMsg('<span class="e">The PDF tool didn\'t load. Check your signal and reopen the page.</span>');return}
   setMsg("Creating PDF…");
