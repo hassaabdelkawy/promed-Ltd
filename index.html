@@ -34,7 +34,7 @@
   --pad:#ffffff; color-scheme:dark}
 *{box-sizing:border-box}
 body{background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:15px;line-height:1.45}
-.wrap{--maxw:760px;max-width:var(--maxw);margin:0 auto;padding-inline:16px;padding-block:12px 150px;display:flex;flex-direction:column;gap:14px}
+.wrap{--maxw:760px;max-width:var(--maxw);margin:0 auto;padding-inline:16px;padding-block:12px 20px;display:flex;flex-direction:column;gap:14px}
 button,label,select,input{-webkit-tap-highlight-color:transparent}
 button{touch-action:manipulation}
 section.sheet{scroll-margin-top:70px}
@@ -75,6 +75,16 @@ body.mode-service .wrap>:not(header.top):not(#srvForm):not(footer.form){display:
 .partsAdd{padding:10px 14px}
 .row.missing-f,label.f.missing-f{box-shadow:inset 4px 0 0 var(--warn);background:var(--warn-soft)}
 label.f.missing-f{padding:6px 6px 6px 10px;border-radius:8px}
+.pad.missing-f{border-color:var(--warn);background:var(--warn-soft)}
+.equip.missing-f{box-shadow:inset 4px 0 0 var(--warn)}
+.newTop{min-height:42px;padding:0 14px;font-size:13px}
+#newTopMsg{width:100%;margin:0;max-width:none;text-align:right}
+@media (max-width:520px){.newTop{width:100%}#newTopMsg{text-align:center}}
+body.mode-log .newTop,body.mode-log #newTopMsg{display:none}
+.gaps{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.gaps .chip{white-space:normal;text-align:left}
+.gt{flex:none;font-family:var(--f-mono);font-size:18px;font-weight:700;width:44px;min-height:44px;border:1px solid var(--line);border-radius:8px;background:var(--sheet);color:var(--muted);cursor:pointer}
+.gt[aria-pressed=true]{background:var(--brand);border-color:var(--brand);color:var(--brand-ink)}
 .srvNew{display:flex;justify-content:center}
 body.mode-log .wrap{display:flex;padding-bottom:40px}
 body.mode-log .wrap>:not(header.top):not(#logView):not(footer.form){display:none!important}
@@ -206,7 +216,7 @@ td.tgt{font-family:var(--f-mono);font-size:13px;color:var(--muted);white-space:n
 .sgBtns .btn{flex:1;min-height:50px}
 .sigbar{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:8px;flex-wrap:wrap}
 .sigbar span{color:var(--muted);font-size:12px}
-.bar{position:fixed;left:0;right:0;bottom:0;background:var(--sheet);border-top:1px solid var(--line);padding:0 16px calc(10px + env(safe-area-inset-bottom,0px));z-index:5}
+.bar{background:var(--sheet);border-top:1px solid var(--line);padding:0 16px 14px}
 .bar .prog{margin:0 -16px 8px;max-width:none;border-radius:0}
 .bar .in{max-width:760px;margin:0 auto;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 .status{flex:1 1 180px;min-width:0;font-size:13px}
@@ -243,6 +253,8 @@ footer.form{color:var(--muted);font-size:12px;text-align:center;padding-top:4px}
       <button type="button" role="tab" data-mode="service" aria-selected="false">Service report</button>
       <button type="button" role="tab" data-mode="log" aria-selected="false">Complaints</button>
     </div>
+    <button type="button" class="btn danger newTop" id="newTop">New report</button>
+    <div class="msg" id="newTopMsg"></div>
   </header>
 
   <nav class="jump" id="jump" aria-label="Sections"></nav>
@@ -324,7 +336,7 @@ footer.form{color:var(--muted);font-size:12px;text-align:center;padding-top:4px}
       </div>
       <div class="sig">
         <h3>Customer</h3>
-        <label class="f">Customer name (print)<input type="text" id="s_custname" data-k="s.custName"></label>
+        <label class="f">Customer name (print)<input type="text" id="s_custname" data-k="s.custName" placeholder="Type N/A if no customer is present"></label>
         <div style="height:10px"></div>
         <button type="button" class="pad" id="pad_cust" data-sign="cust"><img alt="Customer signature" hidden><span class="hint">✍ Tap to sign</span></button>
         <div class="sigbar"><span id="t_cust"></span><button type="button" class="chip" data-clear="cust">Clear</button></div>
@@ -362,9 +374,9 @@ footer.form{color:var(--muted);font-size:12px;text-align:center;padding-top:4px}
       <h2>Sign-off</h2>
       <div class="sigs">
         <div class="sig">
-          <label class="f">Name<select data-r="name"><option value="">— Choose engineer —</option><option>Andrew Koronowski</option><option>Conor Whittaker</option><option>Hassan Kawy</option><option>Stephen Allen</option></select></label>
+          <label class="f" id="rf_name">Name<select data-r="name"><option value="">— Choose engineer —</option><option>Andrew Koronowski</option><option>Conor Whittaker</option><option>Hassan Kawy</option><option>Stephen Allen</option></select></label>
           <div style="height:10px"></div>
-          <label class="f">Date<input type="date" data-r="date"></label>
+          <label class="f" id="rf_date">Date<input type="date" data-r="date"></label>
         </div>
         <div class="sig">
           <h3>Signature</h3>
@@ -566,7 +578,7 @@ function render(){
   document.getElementById("elecRows").innerHTML=ELEC.map(([eid,name,unit,,op,lim,dec])=>`
     <div class="row el" data-row="e.${eid}">
       <div class="name">${esc(name)}${eid==="load"?"<small>= amps × test voltage ÷ 1000</small>":""}</div>${seg(`e.${eid}.r`)}
-      <div class="meas"><div class="val"><input type="text" inputmode="decimal" id="m_${eid}" data-k="e.${eid}.v" ${eid==="load"?'readonly tabindex="-1" placeholder="Fills in from amps × volts"':'placeholder="Measured"'}><span>${unit}</span></div>
+      <div class="meas">${eid==="ins"?'<button type="button" class="gt" data-gt aria-label="Greater than" title="Greater than: tap to turn off for an exact reading">&gt;</button>':""}<div class="val"><input type="text" inputmode="decimal" id="m_${eid}" data-k="e.${eid}.v" ${eid==="load"?'readonly tabindex="-1" placeholder="Fills in from amps × volts"':'placeholder="Measured"'}><span>${unit}</span></div>
       <span class="limit">limit ${op}${lim.toFixed(dec)} ${unit}</span></div>
       ${noteBox(`e.${eid}.n`)}
     </div>`).join("");
@@ -609,6 +621,7 @@ function fill(){
     else if(el.type==="checkbox") el.checked=!!S[k];
     else el.value=S[k]??"";
   });
+  const gt=document.querySelector("[data-gt]");if(gt)gt.setAttribute("aria-pressed",String(insGt()));
   targets(); status();
 }
 function num(v){if(v==null||String(v).trim()==="")return null;const n=parseFloat(String(v).replace(",","."));return isNaN(n)?null:n}
@@ -619,7 +632,10 @@ function autoSet(k,ok,v=num(S[k+".v"])){
   if(S[rk] && !S[ak]) return; // manual override stays
   S[rk]=ok(v)?"pass":"fail"; S[ak]=true;
 }
-function autoElec(id){const row=ELEC_ALL.find(r=>r[0]===id);autoSet("e."+id,v=>row[4]===">"?v>row[5]:v<row[5])}
+// Mains insulation is normally read as "greater than" (over-range), so the > sign is on unless it is tapped off
+function insGt(){return S["e.ins.gt"]!==false}
+document.addEventListener("click",e=>{if(!e.target.closest("[data-gt]"))return;S["e.ins.gt"]=!insGt();autoElec("ins");fill();persist()});
+function autoElec(id){const row=ELEC_ALL.find(r=>r[0]===id);autoSet("e."+id,v=>row[4]===">"?(v>row[5]||(v===row[5]&&insGt())):v<row[5])}
 function autoOut(k){const r=OUTROW[k];if(r&&r.min!=null)autoSet(k,v=>v>=r.min&&v<=r.max)}
 // Leonardo Mini energy test: recorded joules against watts × 10 s, ±20%
 function autoEnergy(k){const w=num(S[k+".w"]), rec=num(S[k+".rec"]);if(w==null){autoSet(k,()=>false,null);return}
@@ -628,6 +644,7 @@ function targets(){if(!T.mini)return;["L","R"].forEach(s=>[1,2,3].forEach(i=>{co
 
 document.addEventListener("input",e=>{const k=e.target.dataset&&e.target.dataset.k;if(!k)return;
   S[k]=e.target.type==="checkbox"?e.target.checked:e.target.value;
+  if(k==="e.ins.v")S[k]=S[k].replace(/^[>\s]+/,"");
   const m=k.match(/^e\.(\w+)\.v$/), o=k.match(/^(o\..+)\.v$/), g=k.match(/^(g\.[LR]\d)\.(w|rec)$/);
   if(m){autoElec(m[1]); fill();} else if(o&&OUTROW[o[1]]&&OUTROW[o[1]].min!=null){autoOut(o[1]); fill();}
   else if(g){autoEnergy(g[1]); fill();}
@@ -668,16 +685,53 @@ function resultOf(k){const r=S[k+".r"], note=!!(S[k+".n"]||"").trim();
   if(r==="note")return note?"note":"";if(r)return r;return note?"note":""}
 const rowName=k=>{const o=OUTROW[k];if(o)return o.label;const c=k.match(/^c\.\w+\.(\w+)$/);if(c)return CHK[c[1]][0];
   const e=ELEC_ALL.find(r=>"e."+r[0]===k);return e?e[1]:k};
+const blank=k=>!String(S[k]??"").trim();
+const isNA=v=>/^\s*n\s*[\/.]?\s*a\.?\s*$/i.test(String(v||""));
+// What a test row still needs ("" when it is complete). N/A or a note completes a row by itself.
+function rowGap(k){
+  if(S[k+".r"]==="na"||!blank(k+".n"))return "";
+  const p=k.match(/^p\.a([12])$/), need=[];
+  if(p){if(blank(p[1]==="1"?"p.maxL":"p.maxR"))need.push("max");[1,2,3].forEach(i=>{if(blank(k+"."+i))need.push("setting "+i)})}
+  else if(k.startsWith("g.")){if(blank(k+".w"))need.push("watts");if(blank(k+".rec"))need.push("reading")}
+  else if(k==="e.load"){if(blank("e.load.v"))need.push("amps and test voltage")}
+  else if(!k.startsWith("c.")&&blank(k+".v"))need.push("reading");
+  if(!resultOf(k)&&(!need.length||p))need.push("result");
+  return need.join(", ");
+}
+const HFIELDS=[["h.customer","Customer"],["h.address","Customer address"],["h.model","Model"],["h.manufacturer","Manufacturer"],["h.type","Type"],["h.serial","Serial number"],["h.software","Software version"],["h.date","Date"],["h.next","Next inspection date"]];
+const custSigned=()=>!!S["sig.cust"]||isNA(S["s.custName"]);
+// Everything still to fill in, in form order: [key, label]
 function missing(){
-  const out=[];
-  // checks, electrical and output tests all need a result
-  Object.keys(SECROWS).filter(s=>s!=="power"&&s!=="energy").forEach(s=>SECROWS[s].forEach(k=>{if(!resultOf(k))out.push([k,rowName(k)])}));
-  if(T.mini){
-    [1,2].forEach(n=>{const any=[1,2,3].some(i=>(S[`p.a${n}.${i}`]||"").trim());if((any||S[`p.a${n}.r`])&&!resultOf(`p.a${n}`))out.push(["p.a"+n,"Max power "+(n===1?"left":"right")])});
-    ["L","R"].forEach(s=>[1,2,3].forEach(i=>{const any=(S[`g.${s}${i}.w`]||"").trim()||(S[`g.${s}${i}.rec`]||"").trim();if((any||S[`g.${s}${i}.r`])&&!resultOf(`g.${s}${i}`))out.push([`g.${s}${i}`,"Energy v time "+s+i])}));
-  }
+  const out=HFIELDS.filter(([k])=>blank(k));
+  Object.values(SECROWS).flat().forEach(k=>{const g=rowGap(k);if(!g)return;
+    const p=k.match(/^p\.a([12])$/), e=k.match(/^g\.([LR])(\d)$/);
+    const n=p?"Max power "+(p[1]==="1"?"left":"right"):e?`Energy v time ${e[1]==="L"?"left":"right"} ${e[2]}`:rowName(k);
+    out.push([k,g==="result"&&!p?n:`${n}: ${g}`])});
+  if(!EQUIP.some(([id])=>S["q."+id]))out.push(["equip","Test equipment used"]);
+  if(blank("s.engName"))out.push(["s.engName","Engineer name"]);
+  if(!S["sig.eng"])out.push(["sig.eng","Engineer signature"]);
+  if(blank("s.custName"))out.push(["s.custName","Customer name"]);
+  if(!custSigned())out.push(["sig.cust","Customer signature"]);
   return out;
 }
+const itemEl=k=>k.startsWith("sig.")?document.getElementById("pad_"+k.slice(4)):document.querySelector(`[data-row="${k}"]`)||document.getElementById(k)||(document.querySelector(`[data-k="${k}"]`)||document.body).closest("label");
+// Highlights what is missing and lists it by the Save button; each name jumps to its place on the form
+function showGaps(root,m){
+  root.querySelectorAll(".missing-f").forEach(e=>e.classList.remove("missing-f"));
+  m.forEach(([k])=>{const el=itemEl(k);if(el&&!el.dataset.row)el.classList.add("missing-f")});
+}
+let gapsAll=false;
+function gapMsg(m){
+  if(!m.length){setMsg('<span class="g">Everything is filled in. You can save the PDF now.</span>');return}
+  const list=gapsAll?m:m.slice(0,8);
+  setMsg(`<span class="w">Can't save yet: ${m.length} thing${m.length>1?"s":""} still to fill in. Tap one to go to it.</span><div class="gaps">`+
+    list.map(([k,n])=>`<button type="button" class="chip" data-goto="${esc(k)}">${esc(n[0].toUpperCase()+n.slice(1))}</button>`).join("")+
+    (m.length>list.length?`<button type="button" class="chip" data-gapsall>Show ${m.length-list.length} more</button>`:"")+`</div>`);
+}
+document.getElementById("msg").addEventListener("click",e=>{
+  if(e.target.closest("[data-gapsall]")){gapsAll=true;status();return}
+  const b=e.target.closest("[data-goto]");if(!b)return;const el=itemEl(b.dataset.goto);if(!el)return;
+  el.scrollIntoView({behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth",block:"center"})});
 function status(){
   if(mode==="service"){srvStatus();return}
   if(mode==="log")return;
@@ -685,22 +739,23 @@ function status(){
   document.querySelectorAll("[data-row]").forEach(r=>{const k=r.dataset.row;r.classList.toggle("missing",showMissing&&set.has(k));
     const note=!!(S[k+".n"]||"").trim();r.classList.toggle("noted",!S[k+".r"]&&note);r.classList.toggle("has-notes",note)});
   const allRows=Object.values(SECROWS).flat(), fails=allRows.filter(k=>S[k+".r"]==="fail").length;
-  const sigs=(S["sig.eng"]?1:0)+(S["sig.cust"]?1:0);
+  const sigs=(S["sig.eng"]?1:0)+(custSigned()?1:0);
   // per-section counts for the nav
   const st={};
-  Object.keys(SECROWS).forEach(s=>{const rows=SECROWS[s];st[s]=[rows.filter(k=>resultOf(k)).length,rows.length,rows.some(k=>S[k+".r"]==="fail")]});
-  st.device=[["h.customer","h.model","h.serial"].filter(k=>String(S[k]||"").trim()).length,3,false];
+  Object.keys(SECROWS).forEach(s=>{const rows=SECROWS[s];st[s]=[rows.filter(k=>!rowGap(k)).length,rows.length,rows.some(k=>S[k+".r"]==="fail")]});
+  st.device=[HFIELDS.filter(([k])=>!blank(k)).length,HFIELDS.length,false];
   const used=EQUIP.filter(([id])=>S["q."+id]).length; st.equip=[used?1:0,1,false];
-  st.sign=[sigs,2,false];
+  st.sign=[sigs+(blank("s.engName")?0:1)+(blank("s.custName")?0:1),4,false];
   document.querySelectorAll("nav.jump button").forEach(b=>{const v=st[b.dataset.key];if(!v)return;const [d,t,f]=v;
     b.querySelector("i").textContent=b.dataset.key==="equip"?(used?used+" used":"–"):(d===t?"✓":d+"/"+t);
     b.classList.toggle("done",d===t&&!f);b.classList.toggle("bad",f)});
-  const keys=[...Object.keys(SECROWS),"sign"];
+  const keys=["device",...Object.keys(SECROWS),"equip","sign"];
   const D=keys.reduce((a,k)=>a+st[k][0],0),Tt=keys.reduce((a,k)=>a+st[k][1],0);
   document.getElementById("progFill").style.width=(Tt?Math.round(D/Tt*100):0)+"%";
   document.getElementById("status").innerHTML=
     `<b>${D}/${Tt}</b> done`+(fails?` · <b style="color:var(--fail)">${fails} fail${fails>1?"s":""}</b>`:"")+
-    `<br><span class="${m.length?"no":"ok"}">${m.length?m.length+" without a result":"All results in"}</span> · signed <b>${sigs}/2</b>`;
+    `<br><span class="${m.length?"no":"ok"}">${m.length?m.length+" still to fill in":"All filled in"}</span> · signed <b>${sigs}/2</b>`;
+  showGaps(document.querySelector(".wrap"),showMissing?m:[]);if(showMissing)gapMsg(m);
 }
 let showMissing=false;
 
@@ -837,16 +892,23 @@ document.getElementById("sigForget").onclick=async()=>{
   applyEngSig();
 })();
 
-// New report (two-tap confirm in page)
-let armed=false;
-document.getElementById("newBtn").onclick=()=>{const msg=document.getElementById("newMsg"),b=document.getElementById("newBtn");
-  if(!armed){armed=true;b.textContent="Tap again to clear this report";msg.innerHTML='<span class="w">Everything on this form will be cleared. Engineer name is kept.</span>';
-    setTimeout(()=>{armed=false;b.textContent="Start a new report";msg.innerHTML=""},5000);return}
-  const eng=S["s.engName"];S={"s.engName":eng};defaults();armed=false;showMissing=false;b.textContent="Start a new report";msg.innerHTML="";
-  persist();render();fill();renderPresets();pMsg("");renderSig("eng");renderSig("cust");sigMsg("");applyEngSig();window.scrollTo({top:0,behavior:"smooth"});};
+// New report (two-tap confirm in page). Used by the buttons at the top and the bottom; returns a function that cancels the first tap.
+function twoTap(btnId,msgId,warn,go){
+  const b=document.getElementById(btnId),msg=document.getElementById(msgId),label=b.textContent;let on=false,t;
+  const reset=()=>{clearTimeout(t);on=false;b.textContent=label;msg.innerHTML=""};
+  b.onclick=()=>{if(on){reset();go();return}
+    on=true;b.textContent="Tap again to clear this report";msg.innerHTML=`<span class="w">${warn}</span>`;t=setTimeout(reset,5000)};
+  return reset;
+}
+function newTest(){
+  const eng=S["s.engName"];S={"s.engName":eng};defaults();showMissing=false;gapsAll=false;setMsg("");
+  persist();render();fill();renderPresets();pMsg("");renderSig("eng");renderSig("cust");sigMsg("");applyEngSig();window.scrollTo({top:0,behavior:"smooth"})}
+const CLEARWARN="Everything on this form will be cleared. Engineer name is kept.";
+twoTap("newBtn","newMsg",CLEARWARN,newTest);
+const newTopReset=twoTap("newTop","newTopMsg",CLEARWARN,()=>mode==="service"?newService():newTest());
 
 // PDF
-let downloads=null, saveArmed=false;
+let downloads=null;
 (async()=>{try{downloads=window.claude&&window.claude.use?await window.claude.use("downloads"):null}catch(e){downloads=null}})();
 function setMsg(html){document.getElementById("msg").innerHTML=html}
 function fmtDate(v){if(!v)return "";const [y,m,d]=v.split("-");return `${d}/${m}/${y}`}
@@ -872,7 +934,7 @@ function buildPDF(){
   doc.autoTable({...base,startY:doc.lastAutoTable.finalY+3,
     head:[[{content:`Electrical safety test        Amps: ${S["e.amps"]||"—"}        Test voltage: ${S["e.volts"]||"—"}`,colSpan:5}],["Test","Measured","Limit","Result","Notes"]],
     columnStyles:{0:{cellWidth:66},1:{cellWidth:22},2:{cellWidth:22},3:{cellWidth:26}},didParseCell:d=>colourRes(d,3),
-    body:ELEC.map(([id,name,,pu,op,lim,dec])=>[name.replace("Ω","Ohm"),(S[`e.${id}.v`]?S[`e.${id}.v`]+" "+pu:""),`${op}${lim.toFixed(dec)} ${pu}`,res(resultOf("e."+id)),S[`e.${id}.n`]||""])});
+    body:ELEC.map(([id,name,,pu,op,lim,dec])=>[name.replace("Ω","Ohm"),(S[`e.${id}.v`]?(id==="ins"&&insGt()?">":"")+S[`e.${id}.v`]+" "+pu:""),`${op}${lim.toFixed(dec)} ${pu}`,res(resultOf("e."+id)),S[`e.${id}.n`]||""])});
   // Page 2 starts after the electrical safety test (unless page 1 already overflowed onto page 2)
   let top=doc.getNumberOfPages()===1; if(top)doc.addPage();
   const next=()=>{if(top){top=false;return 14}return doc.lastAutoTable.finalY+3};
@@ -913,7 +975,7 @@ function buildPDF(){
 function fname(){
   const serial=String(S["h.serial"]||"").replace(/[\\/:*?"<>|]+/g,"").replace(/\s+/g," ").trim().slice(0,40);
   // Ceralas: the abbreviation is the first letter of the Type field (falls back to C when Type is empty)
-  const abbr=T===TPL.ceralas?((String(S["h.type"]||"").trim().match(/[A-Za-z0-9]/)||["C"])[0].toUpperCase()):T.abbr;
+  const abbr=T===TPL.ceralas?((String(isNA(S["h.type"])?"":S["h.type"]||"").trim().match(/[A-Za-z0-9]/)||["C"])[0].toUpperCase()):T.abbr;
   return [S["h.date"]||today(),abbr,serial,"TR"].filter(Boolean).join(" ")+".pdf"}
 
 // Hands the finished PDF to the phone's share sheet, or downloads it on a computer
@@ -928,12 +990,9 @@ async function deliverPDF(pdf,name,okMsg){
 }
 document.getElementById("saveBtn").onclick=async()=>{
   if(mode==="service"){saveService();return}
-  const m=missing(); const sigs=!!S["sig.eng"]&&!!S["sig.cust"];
-  if((m.length||!sigs)&&!saveArmed){showMissing=true;status();saveArmed=true;
-    const first=document.querySelector(".row.missing,[data-row].missing");if(first)first.scrollIntoView({behavior:"smooth",block:"center"});
-    setMsg(`<span class="w">${m.length?m.length+" item"+(m.length>1?"s have":" has")+" no result (highlighted)":""}${m.length&&!sigs?" and ":""}${!sigs?"a signature is missing":""}. Tap Save PDF again to save anyway.</span>`);
-    setTimeout(()=>{saveArmed=false},8000);return}
-  saveArmed=false;
+  // Nothing is saved until the whole form is filled in
+  if(missing().length){showMissing=true;gapsAll=false;status();return}
+  showMissing=false;status();
   if(!window.jspdf){setMsg('<span class="e">The PDF tool didn\'t load. Check your signal and reopen the page.</span>');return}
   setMsg("Creating PDF…");
   try{await deliverPDF(buildPDF(),fname(),'PDF saved. Tap "Start a new report" when you\'re ready for the next one.')}
@@ -1034,7 +1093,7 @@ presets=withBuiltin([]);renderPresets();$("presetSrc").textContent="loading…";
 const RKEY="promed-service-draft-v1", MODEKEY="promed-report-mode", QF_SR="QF 36-5";
 const SRCHECKS=[["screen","Screen function"],["laser","Laser output"],["elec","Electrical safety test"]];
 const srvForm=document.getElementById("srvForm");
-let persistRT, srvShowMissing=false, srvArmed=false, srvNewArmed=false;
+let persistRT, srvShowMissing=false;
 function persistRNow(){clearTimeout(persistRT);try{localStorage.setItem(RKEY,JSON.stringify(R))}catch(e){}}
 function persistR(){clearTimeout(persistRT);persistRT=setTimeout(persistRNow,250)}
 function srvDefaults(){
@@ -1063,12 +1122,14 @@ function srvMissing(){
   const m=[];
   [["brand","brand name"],["serial","serial no"],["reason","reason for service"],["work","work performed"]].forEach(([k,lab])=>{if(!String(R[k]||"").trim())m.push(["rf_"+k,lab])});
   SRCHECKS.forEach(([k,lab])=>{if(!R["c."+k])m.push(["rc_"+k,lab+" result"])});
+  if(!R.name)m.push(["rf_name","engineer name"]);
+  if(!R.date)m.push(["rf_date","date"]);
+  if(!R["sig.srv"])m.push(["sig.srv","signature"]);
   return m;
 }
 function srvStatus(){
-  const m=srvMissing(), signed=R["sig.srv"]?1:0, T0=7+1, D0=T0-1-m.length+signed;
-  document.querySelectorAll("#srvForm .missing-f").forEach(e=>e.classList.remove("missing-f"));
-  if(srvShowMissing)m.forEach(([id])=>document.getElementById(id).classList.add("missing-f"));
+  const m=srvMissing(), signed=R["sig.srv"]?1:0, T0=10, D0=T0-m.length;
+  showGaps(srvForm,srvShowMissing?m:[]);if(srvShowMissing)gapMsg(m);
   const fails=SRCHECKS.filter(([k])=>R["c."+k]==="fail").length;
   document.getElementById("progFill").style.width=Math.round(D0/T0*100)+"%";
   document.getElementById("status").innerHTML=`<b>${D0}/${T0}</b> done`+(fails?` · <b style="color:var(--fail)">${fails} fail${fails>1?"s":""}</b>`:"")+
@@ -1099,11 +1160,8 @@ srvForm.addEventListener("click",e=>{
 document.getElementById("srvAddPart").onclick=()=>{R.parts.push({q:"",m:"",p:""});srvRenderParts();persistR();
   const qs=srvForm.querySelectorAll("[data-part$='.q']");qs[qs.length-1].focus()};
 document.getElementById("srvClearSig").onclick=()=>{delete R["sig.srv"];delete R["sigT.srv"];delete R["sigWH.srv"];R["sig.srv.auto"]="";renderSig("srv");persistR();srvStatus()};
-document.getElementById("srvNew").onclick=()=>{const b=document.getElementById("srvNew"),msg=document.getElementById("srvNewMsg");
-  if(!srvNewArmed){srvNewArmed=true;b.textContent="Tap again to clear this report";msg.innerHTML='<span class="w">Everything on this service report will be cleared. Engineer name is kept.</span>';
-    setTimeout(()=>{srvNewArmed=false;b.textContent="Start a new service report";msg.innerHTML=""},5000);return}
-  srvNewArmed=false;b.textContent="Start a new service report";msg.innerHTML="";
-  R={name:R.name};srvShowMissing=false;srvDefaults();srvPrefill();srvFill();srvApplySig();persistR();setMsg("");window.scrollTo({top:0,behavior:"smooth"})};
+function newService(){R={name:R.name};srvShowMissing=false;gapsAll=false;setMsg("");srvDefaults();srvPrefill();srvFill();srvApplySig();persistR();window.scrollTo({top:0,behavior:"smooth"})}
+twoTap("srvNew","srvNewMsg","Everything on this service report will be cleared. Engineer name is kept.",newService);
 
 function setMode(m){
   mode=m;document.body.classList.toggle("mode-service",m==="service");srvForm.hidden=m!=="service";
@@ -1111,7 +1169,7 @@ function setMode(m){
   document.querySelectorAll(".modes button").forEach(b=>b.setAttribute("aria-selected",String(b.dataset.mode===m)));
   document.querySelector("header.top h1").textContent=m==="service"?"Service Report":m==="log"?"Complaint Log":"Service & Test Report";
   document.getElementById("formSub").textContent=m==="service"?`Promed Ltd · ${QF_SR}`:m==="log"?"Promed Ltd · customer complaints":`Promed Ltd · ${T.name} · ${T.qf}`;
-  saveArmed=false;srvArmed=false;setMsg("");
+  newTopReset();showMissing=false;srvShowMissing=false;gapsAll=false;setMsg("");
   if(m==="service"){srvDefaults();srvPrefill();srvFill();srvApplySig()}
   if(m==="log"){logShowList();syncNow()}
   status();try{localStorage.setItem(MODEKEY,m)}catch(e){}
@@ -1158,14 +1216,8 @@ function srvFname(){
   return [R.date||today(),abbr,clean(R.serial).slice(0,40),"SR"].filter(Boolean).join(" ")+".pdf";
 }
 async function saveService(){
-  const m=srvMissing(), unsigned=!R["sig.srv"];
-  if((m.length||unsigned)&&!srvArmed){srvShowMissing=true;srvStatus();srvArmed=true;
-    const first=document.querySelector("#srvForm .missing-f");if(first)first.scrollIntoView({behavior:"smooth",block:"center"});
-    const parts=[];if(m.length)parts.push(m.length+" item"+(m.length>1?"s are":" is")+" not filled in (highlighted)");if(unsigned)parts.push("the signature is missing");
-    const warn=parts.join(" and ");
-    setMsg(`<span class="w">${warn[0].toUpperCase()+warn.slice(1)}. Tap Save PDF again to save anyway.</span>`);
-    setTimeout(()=>{srvArmed=false},8000);return}
-  srvArmed=false;
+  if(srvMissing().length){srvShowMissing=true;gapsAll=false;srvStatus();return}
+  srvShowMissing=false;srvStatus();
   if(!window.jspdf){setMsg('<span class="e">The PDF tool didn\'t load. Check your signal and reopen the page.</span>');return}
   setMsg("Creating PDF…");
   try{await deliverPDF(buildServicePDF(),srvFname(),'PDF saved. Tap "Start a new service report" when you\'re ready for the next one.')}
