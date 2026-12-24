@@ -1459,7 +1459,7 @@ if("serviceWorker" in navigator){
 // Christmas snow until 26 December 2026, then New Year fireworks 30 December to 2 January. Decoration only.
 // Stops by itself; safe to delete this whole script afterwards.
 (()=>{
-  const PREVIEW=true; // true = show the fireworks now instead of the snow; false = normal dates
+  const PREVIEW=false; // true = show the fireworks now instead of the snow; false = normal dates
   const SNOW_END=new Date(2026,11,27), FW_START=new Date(2026,11,30), FW_END=new Date(2027,0,3);
   const over=()=>new Date()>=FW_END;
   const show=()=>{const d=new Date();return d<SNOW_END?(PREVIEW?"fireworks":"snow"):d>=FW_START&&d<FW_END?"fireworks":""};
