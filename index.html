@@ -1455,4 +1455,39 @@ if("serviceWorker" in navigator){
 })();
 </script>
 
+<script>
+// Christmas snow: decoration only, stops by itself after 26 December 2026. Safe to delete this whole script afterwards.
+(()=>{
+  const END=new Date(2026,11,27), over=()=>new Date()>=END;
+  if(over()||matchMedia("(prefers-reduced-motion: reduce)").matches)return;
+  const c=document.createElement("canvas"), x=c.getContext("2d"); if(!x)return;
+  c.id="snow"; c.setAttribute("aria-hidden","true");
+  // Taps pass straight through; sits below the full-screen signing sheet (z-index 50)
+  c.style.cssText="position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:40";
+  document.body.appendChild(c);
+  let W=0,H=0,flakes=[],last=0;
+  const flake=y=>({x:Math.random()*W,y,r:1.5+Math.random()*2.5,v:22+Math.random()*32,p:Math.random()*6.3});
+  function size(){
+    const d=Math.min(window.devicePixelRatio||1,2), w=innerWidth, h=innerHeight;
+    if(w!==W||!flakes.length){W=w;H=h;flakes=Array.from({length:Math.min(80,Math.max(35,Math.round(w/11)))},()=>flake(Math.random()*H))}
+    H=h;c.width=W*d;c.height=H*d;x.setTransform(d,0,0,d,0,0);
+    last=0; // resizing wipes the canvas, so redraw on the very next frame
+  }
+  function draw(t){
+    if(over()){c.remove();removeEventListener("resize",size);return}
+    requestAnimationFrame(draw);
+    if(t-last<30)return; // about 30 frames a second, to go easy on the battery
+    const s=Math.min((t-last)/1000,.1); last=t;
+    x.clearRect(0,0,W,H);
+    x.fillStyle="rgba(150,190,215,.6)"; // icy blue, so it shows on white cards as well as in dark mode
+    flakes.forEach((f,i)=>{
+      f.y+=f.v*s; f.p+=s; f.x+=Math.sin(f.p)*10*s;
+      if(f.y>H+5)f=flakes[i]=flake(-5);
+      x.beginPath();x.arc(f.x,f.y,f.r,0,6.3);x.fill();
+    });
+  }
+  addEventListener("resize",size);size();requestAnimationFrame(draw);
+})();
+</script>
+
 </body></html>
